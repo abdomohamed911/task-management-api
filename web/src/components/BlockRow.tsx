@@ -88,7 +88,7 @@ export default function BlockRow(props: Props) {
     >
       <div className="block-grip">
         <button className="grip" aria-label="Drag to reorder" onPointerDown={props.dragHandlers?.onPointerDown}>
-          ⠿
+          <span className="grip-dots" aria-hidden="true" />
         </button>
         <button className="icon-btn tiny" aria-label="Move up" disabled={!props.canMoveUp} onClick={() => props.onMove('up')}>
           ↑

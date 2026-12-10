@@ -167,7 +167,7 @@ export default function Sidebar(props: Props) {
                     aria-label={`Drag ${page.title} to reorder`}
                     onPointerDown={onPointerDown(page.id)}
                   >
-                    ⠿
+                    <span className="grip-dots" aria-hidden="true" />
                   </button>
                   <button className="nav-main" onClick={() => props.onOpenPage(page.id)}>
                     <span className="nav-icon">{page.icon || '▦'}</span>
