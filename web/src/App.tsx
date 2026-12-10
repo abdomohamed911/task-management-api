@@ -1,32 +1,75 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, Block, BlockType, Page, PageMeta, SearchResult, TodoRow } from './api';
+import {
+  ApiError,
+  Block,
+  BlockType,
+  Page,
+  PageMeta,
+  Priority,
+  TodoRow,
+  User,
+  api,
+  setAuthToken,
+} from './api';
+import { useSortable } from './lib/sortable';
+import AuthScreen from './components/AuthScreen';
+import Sidebar, { View } from './components/Sidebar';
+import BlockRow from './components/BlockRow';
+import TimerBar, { TimerState } from './components/TimerBar';
+import TodosView from './components/TodosView';
+import CalendarView from './components/CalendarView';
 
-const TYPE_LABEL: Record<BlockType, string> = {
+const TOKEN_KEY = 'workspace.token';
+const DARK_KEY = 'workspace.dark';
+const FOCUS_MINUTES = 25;
+
+const INSERT_TYPES: BlockType[] = ['paragraph', 'to_do', 'heading1', 'heading2', 'bulleted_list_item'];
+const INSERT_LABEL: Record<BlockType, string> = {
+  paragraph: 'Text',
+  to_do: 'To-do',
   heading1: 'Heading',
   heading2: 'Subheading',
-  paragraph: 'Text',
   bulleted_list_item: 'Bullet',
-  to_do: 'To-do',
 };
 
-const INSERT_TYPES: BlockType[] = ['paragraph', 'heading1', 'heading2', 'bulleted_list_item', 'to_do'];
-
-type Todos = { todos: TodoRow[]; counts: { total: number; open: number } };
+type Patch = { text?: string; checked?: boolean; priority?: Priority; dueDate?: string; tags?: string[] };
 
 export default function App() {
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
   const [pages, setPages] = useState<PageMeta[]>([]);
   const [page, setPage] = useState<Page | null>(null);
-  const [view, setView] = useState<'page' | 'todos'>('page');
-  const [todos, setTodos] = useState<Todos | null>(null);
+  const [view, setView] = useState<View>('page');
+  const [todos, setTodos] = useState<{ todos: TodoRow[]; counts: { total: number; open: number } } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [menuFor, setMenuFor] = useState<string | null>(null);
-  const [renaming, setRenaming] = useState<{ id: string; value: string } | null>(null);
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<SearchResult | null>(null);
+  const [dark, setDark] = useState(() => localStorage.getItem(DARK_KEY) === '1');
+  const [timer, setTimer] = useState<TimerState | null>(null);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [error, setError] = useState('');
   const [focusBlock, setFocusBlock] = useState<string | null>(null);
   const timers = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    localStorage.setItem(DARK_KEY, dark ? '1' : '0');
+  }, [dark]);
+
+  const handleError = useCallback((err: unknown) => {
+    const status = err instanceof ApiError ? err.status : 0;
+    if (status === 401) {
+      localStorage.removeItem(TOKEN_KEY);
+      setAuthToken(null);
+      setToken(null);
+      setUser(null);
+      setPages([]);
+      setPage(null);
+      setTimer(null);
+      setError('Your session expired. Please log in again.');
+      return;
+    }
+    setError((err as Error).message || 'Something went wrong.');
+  }, []);
 
   const refreshPages = useCallback(async () => {
     const { pages: list } = await api.listPages();
@@ -34,58 +77,45 @@ export default function App() {
     return list;
   }, []);
 
+  const loadTodos = useCallback(async () => {
+    setTodos(await api.todos());
+  }, []);
+
   const openPage = useCallback(async (id: string) => {
     const { page: loaded } = await api.getPage(id);
     setPage(loaded);
     setView('page');
     setSidebarOpen(false);
-    setResults(null);
-    setQuery('');
   }, []);
 
   useEffect(() => {
     (async () => {
+      if (!token) {
+        setReady(true);
+        return;
+      }
+      setAuthToken(token);
       try {
+        const { user: me } = await api.me();
+        setUser(me);
         const list = await refreshPages();
         if (list.length) await openPage(list[0].id);
       } catch (err) {
-        setError((err as Error).message);
+        handleError(err);
+      } finally {
+        setReady(true);
       }
     })();
-  }, [refreshPages, openPage]);
+  }, [token, refreshPages, openPage, handleError]);
 
   useEffect(() => {
-    if (view !== 'todos') return;
-    (async () => {
-      try {
-        setTodos(await api.todos());
-      } catch (err) {
-        setError((err as Error).message);
-      }
-    })();
-  }, [view]);
-
-  useEffect(() => {
-    const text = query.trim();
-    if (!text) {
-      setResults(null);
-      return;
-    }
-    const handle = window.setTimeout(async () => {
-      try {
-        setResults(await api.search(text));
-      } catch (err) {
-        setError((err as Error).message);
-      }
-    }, 250);
-    return () => window.clearTimeout(handle);
-  }, [query]);
+    if (!user) return;
+    loadTodos().catch(handleError);
+  }, [user, loadTodos, handleError]);
 
   useEffect(() => {
     if (!focusBlock) return;
-    const el = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
-      `[data-block-id="${focusBlock}"]`
-    );
+    const el = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(`[data-block-id="${focusBlock}"]`);
     if (el) {
       el.focus();
       const end = el.value.length;
@@ -94,32 +124,92 @@ export default function App() {
     setFocusBlock(null);
   }, [focusBlock, page]);
 
-  const schedule = useCallback((key: string, run: () => Promise<void>) => {
-    setSaveState('saving');
-    window.clearTimeout(timers.current[key]);
-    timers.current[key] = window.setTimeout(async () => {
-      try {
-        await run();
-        setSaveState('saved');
-      } catch (err) {
-        setSaveState('error');
-        setError((err as Error).message);
-      }
-    }, 450);
-  }, []);
+  // The countdown runs off a deadline rather than counting ticks, so a phone
+  // that sleeps mid session still shows the real time left.
+  const running = timer ? timer.running : false;
+  const timerKey = timer ? timer.blockId : '';
+  useEffect(() => {
+    if (!running) return;
+    const deadline = Date.now() + timer!.remaining * 1000;
+    const handle = window.setInterval(() => {
+      setTimer((current) => {
+        if (!current || !current.running) return current;
+        const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+        if (left <= 0) return { ...current, remaining: 0, running: false };
+        return { ...current, remaining: left };
+      });
+    }, 500);
+    return () => window.clearInterval(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, timerKey]);
 
-  const onBlockText = useCallback(
-    (block: Block, text: string) => {
+  const schedule = useCallback(
+    (key: string, run: () => Promise<void>) => {
+      setSaveState('saving');
+      window.clearTimeout(timers.current[key]);
+      timers.current[key] = window.setTimeout(async () => {
+        try {
+          await run();
+          setSaveState('saved');
+        } catch (err) {
+          setSaveState('error');
+          handleError(err);
+        }
+      }, 450);
+    },
+    [handleError]
+  );
+
+  const patchBlock = useCallback(
+    (block: Block, patch: Patch) => {
       setPage((current) =>
         current
-          ? { ...current, blocks: current.blocks.map((item) => (item.id === block.id ? { ...item, text } : item)) }
+          ? { ...current, blocks: current.blocks.map((item) => (item.id === block.id ? { ...item, ...patch } : item)) }
+          : current
+      );
+      setTodos((current) =>
+        current
+          ? {
+              counts: current.counts,
+              todos: current.todos.map((row) => (row.blockId === block.id ? { ...row, ...patch } : row)),
+            }
           : current
       );
       schedule(`block-${block.id}`, async () => {
-        await api.updateBlock(block.id, { text });
+        await api.updateBlock(block.id, patch);
+        if (patch.checked !== undefined || patch.priority || patch.dueDate !== undefined) {
+          await loadTodos();
+          await refreshPages();
+        }
       });
     },
-    [schedule]
+    [schedule, loadTodos, refreshPages]
+  );
+
+  const toggleRow = useCallback(
+    async (row: TodoRow) => {
+      const next = !row.checked;
+      setTodos((current) =>
+        current
+          ? {
+              counts: { total: current.counts.total, open: current.counts.open + (next ? -1 : 1) },
+              todos: current.todos.map((item) => (item.blockId === row.blockId ? { ...item, checked: next } : item)),
+            }
+          : current
+      );
+      setPage((current) =>
+        current && current.id === row.pageId
+          ? { ...current, blocks: current.blocks.map((item) => (item.id === row.blockId ? { ...item, checked: next } : item)) }
+          : current
+      );
+      try {
+        await api.updateBlock(row.blockId, { checked: next });
+        await refreshPages();
+      } catch (err) {
+        handleError(err);
+      }
+    },
+    [refreshPages, handleError]
   );
 
   const onTitle = useCallback(
@@ -137,276 +227,264 @@ export default function App() {
   const addBlock = useCallback(
     async (type: BlockType, afterBlockId?: string) => {
       if (!page) return;
-      const { page: updated, block } = await api.addBlock(page.id, type, afterBlockId);
-      setPage(updated);
-      setFocusBlock(block.id);
+      try {
+        const { page: updated, block } = await api.addBlock(page.id, type, afterBlockId);
+        setPage(updated);
+        setFocusBlock(block.id);
+        await refreshPages();
+      } catch (err) {
+        handleError(err);
+      }
     },
-    [page]
+    [page, refreshPages, handleError]
   );
 
   const removeBlock = useCallback(
     async (block: Block, previous?: Block) => {
       if (!page) return;
-      await api.deleteBlock(block.id);
-      setPage({ ...page, blocks: page.blocks.filter((item) => item.id !== block.id) });
-      if (previous) setFocusBlock(previous.id);
-    },
-    [page]
-  );
-
-  const move = useCallback(async (block: Block, direction: 'up' | 'down') => {
-    const { page: updated } = await api.moveBlock(block.id, direction);
-    setPage(updated);
-  }, []);
-
-  const toggleTodo = useCallback(
-    async (block: Block, checked: boolean) => {
-      setPage((current) =>
-        current
-          ? { ...current, blocks: current.blocks.map((item) => (item.id === block.id ? { ...item, checked } : item)) }
-          : current
-      );
-      await api.updateBlock(block.id, { checked });
-      await refreshPages();
-    },
-    [refreshPages]
-  );
-
-  const toggleTodoFromList = useCallback(
-    async (row: TodoRow) => {
-      setTodos((current) =>
-        current
-          ? {
-              counts: {
-                total: current.counts.total,
-                open: current.counts.open + (row.checked ? 1 : -1),
-              },
-              todos: current.todos.map((item) =>
-                item.blockId === row.blockId ? { ...item, checked: !item.checked } : item
-              ),
-            }
-          : current
-      );
-      await api.updateBlock(row.blockId, { checked: !row.checked });
-      setPage((current) =>
-        current && current.id === row.pageId
-          ? {
-              ...current,
-              blocks: current.blocks.map((item) =>
-                item.id === row.blockId ? { ...item, checked: !row.checked } : item
-              ),
-            }
-          : current
-      );
-      await refreshPages();
-    },
-    [refreshPages]
-  );
-
-  const createPage = useCallback(async () => {
-    const { page: created } = await api.createPage('Untitled');
-    await refreshPages();
-    setPage(created);
-    setView('page');
-    setSidebarOpen(false);
-    setResults(null);
-    setQuery('');
-    setRenaming({ id: created.id, value: created.title });
-  }, [refreshPages]);
-
-  const saveRename = useCallback(
-    async (id: string, title: string) => {
-      const clean = title.trim() || 'Untitled';
-      setRenaming(null);
-      setPage((current) => (current && current.id === id ? { ...current, title: clean } : current));
-      await api.renamePage(id, clean);
-      await refreshPages();
-    },
-    [refreshPages]
-  );
-
-  const removePage = useCallback(
-    async (id: string) => {
-      setMenuFor(null);
-      if (!window.confirm('Delete this page and its blocks?')) return;
-      await api.deletePage(id);
-      const list = await refreshPages();
-      if (page && page.id === id) {
-        if (list.length) await openPage(list[0].id);
-        else setPage(null);
+      try {
+        await api.deleteBlock(block.id);
+        setPage({ ...page, blocks: page.blocks.filter((item) => item.id !== block.id) });
+        if (previous) setFocusBlock(previous.id);
+        await loadTodos();
+        await refreshPages();
+      } catch (err) {
+        handleError(err);
       }
     },
-    [openPage, page, refreshPages]
+    [page, loadTodos, refreshPages, handleError]
   );
 
-  const openHit = useCallback(
-    async (pageId: string, blockId?: string) => {
-      await openPage(pageId);
-      if (blockId) setFocusBlock(blockId);
+  const moveBlock = useCallback(
+    async (block: Block, direction: 'up' | 'down') => {
+      try {
+        const { page: updated } = await api.moveBlock(block.id, direction);
+        setPage(updated);
+      } catch (err) {
+        handleError(err);
+      }
+    },
+    [handleError]
+  );
+
+  const blockIds = useMemo(() => (page ? page.blocks.map((block) => block.id) : []), [page]);
+  const commitBlockOrder = useCallback(
+    async (orderedIds: string[]) => {
+      if (!page) return;
+      try {
+        const { page: updated } = await api.reorderBlocks(page.id, orderedIds);
+        setPage(updated);
+      } catch (err) {
+        handleError(err);
+      }
+    },
+    [page, handleError]
+  );
+  const blockSortable = useSortable(page ? `blocks-${page.id}` : 'blocks', blockIds, commitBlockOrder);
+
+  const commitPageOrder = useCallback(
+    async (orderedIds: string[]) => {
+      try {
+        const { pages: list } = await api.reorderPages(orderedIds);
+        setPages(list);
+      } catch (err) {
+        handleError(err);
+      }
+    },
+    [handleError]
+  );
+
+  const newPage = useCallback(async () => {
+    try {
+      const { page: created } = await api.createPage('Untitled');
+      await refreshPages();
+      setPage(created);
+      setView('page');
+      setSidebarOpen(false);
+    } catch (err) {
+      handleError(err);
+    }
+  }, [refreshPages, handleError]);
+
+  const renamePage = useCallback(
+    async (id: string, title: string) => {
+      const clean = title.trim() || 'Untitled';
+      setPage((current) => (current && current.id === id ? { ...current, title: clean } : current));
+      try {
+        await api.renamePage(id, clean);
+        await refreshPages();
+      } catch (err) {
+        handleError(err);
+      }
+    },
+    [refreshPages, handleError]
+  );
+
+  const deletePage = useCallback(
+    async (id: string) => {
+      if (!window.confirm('Delete this page and its blocks?')) return;
+      try {
+        await api.deletePage(id);
+        const list = await refreshPages();
+        await loadTodos();
+        if (page && page.id === id) {
+          if (list.length) await openPage(list[0].id);
+          else setPage(null);
+        }
+      } catch (err) {
+        handleError(err);
+      }
+    },
+    [page, refreshPages, openPage, loadTodos, handleError]
+  );
+
+  const openTask = useCallback(
+    async (row: TodoRow) => {
+      await openPage(row.pageId);
+      setFocusBlock(row.blockId);
     },
     [openPage]
   );
 
-  const grouped = useMemo(() => {
-    const groups = new Map<string, { title: string; rows: TodoRow[] }>();
-    for (const row of todos?.todos || []) {
-      const entry = groups.get(row.pageId) || { title: row.pageTitle, rows: [] };
-      entry.rows.push(row);
-      groups.set(row.pageId, entry);
-    }
-    return [...groups.entries()];
-  }, [todos]);
+  const startTimer = useCallback((blockId: string, label: string, pageId: string) => {
+    setTimer({ blockId, label, pageId, total: FOCUS_MINUTES * 60, remaining: FOCUS_MINUTES * 60, running: true });
+  }, []);
 
-  const totalOpen = pages.reduce((sum, item) => sum + item.openTodos, 0);
+  const logout = useCallback(() => {
+    localStorage.removeItem(TOKEN_KEY);
+    setAuthToken(null);
+    setToken(null);
+    setUser(null);
+    setPages([]);
+    setPage(null);
+    setTimer(null);
+    setReady(true);
+  }, []);
+
+  const onAuthed = useCallback((nextToken: string, nextUser: User) => {
+    localStorage.setItem(TOKEN_KEY, nextToken);
+    setToken(nextToken);
+    setUser(nextUser);
+    setError('');
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = !!target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
+      if (event.key === 'Escape' && timer) setTimer(null);
+      if (!typing && event.key.toLowerCase() === 'n' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        newPage();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [user, timer, newPage]);
+
+  if (!ready) return <div className="boot">Loading your workspace...</div>;
+
+  if (!token || !user) {
+    return (
+      <div className="app-root">
+        {error && <div className="error global">{error}</div>}
+        <AuthScreen onAuthed={onAuthed} />
+      </div>
+    );
+  }
+
+  const openCount = todos ? todos.counts.open : pages.reduce((sum, item) => sum + item.openTodos, 0);
+  const byId = new Map(page ? page.blocks.map((block) => [block.id, block]) : []);
+  const orderedBlocks = blockSortable.order.map((id) => byId.get(id)).filter(Boolean) as Block[];
+  const list = orderedBlocks.length === blockIds.length ? orderedBlocks : page ? page.blocks : [];
 
   return (
     <div className={`shell ${sidebarOpen ? 'sidebar-open' : ''}`}>
-      <aside className="sidebar">
-        <div className="sidebar-head">
-          <span className="workspace-name">Workspace</span>
-          <button className="icon-btn" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}>
-            ×
-          </button>
-        </div>
-        <input
-          className="search"
-          placeholder="Search pages and blocks"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label="Search pages and blocks"
-        />
-        {results ? (
-          <div className="results">
-            <p className="results-meta">
-              {results.pages.length + results.blocks.length} results in {results.took} ms · {results.engine}
-            </p>
-            {results.pages.map((hit) => (
-              <button key={hit.id} className="result" onClick={() => openHit(hit.id as string)}>
-                <span className="result-page">{hit.snippet}</span>
-                <span className="result-kind">page</span>
-              </button>
-            ))}
-            {results.blocks.map((hit) => (
-              <button key={hit.blockId} className="result" onClick={() => openHit(hit.pageId, hit.blockId)}>
-                <span className="result-page">{hit.pageTitle}</span>
-                <span className="result-text">{hit.snippet}</span>
-              </button>
-            ))}
-            {results.pages.length + results.blocks.length === 0 && (
-              <p className="empty">Nothing matches that yet.</p>
-            )}
-          </div>
-        ) : (
-          <nav className="page-list">
-            <button
-              className={`nav-row ${view === 'todos' ? 'active' : ''}`}
-              onClick={() => {
-                setView('todos');
-                setSidebarOpen(false);
-              }}
-            >
-              <span className="nav-icon">☑</span>
-              <span className="nav-title">All to-dos</span>
-              <span className="badge">{totalOpen}</span>
-            </button>
-            {pages.map((item) => (
-              <div key={item.id} className={`nav-row ${page?.id === item.id && view === 'page' ? 'active' : ''}`}>
-                {renaming && renaming.id === item.id ? (
-                  <input
-                    className="rename-input"
-                    autoFocus
-                    value={renaming.value}
-                    onChange={(event) => setRenaming({ id: item.id, value: event.target.value })}
-                    onBlur={() => saveRename(item.id, renaming.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') saveRename(item.id, renaming.value);
-                      if (event.key === 'Escape') setRenaming(null);
-                    }}
-                  />
-                ) : (
-                  <>
-                    <button className="nav-main" onClick={() => openPage(item.id)}>
-                      <span className="nav-icon">{item.icon || '▦'}</span>
-                      <span className="nav-title">{item.title}</span>
-                      {item.openTodos > 0 && <span className="badge">{item.openTodos}</span>}
-                    </button>
-                    <button
-                      className="icon-btn menu-btn"
-                      aria-label={`Actions for ${item.title}`}
-                      onClick={() => setMenuFor(menuFor === item.id ? null : item.id)}
-                    >
-                      ⋯
-                    </button>
-                    {menuFor === item.id && (
-                      <div className="menu">
-                        <button
-                          onClick={() => {
-                            setRenaming({ id: item.id, value: item.title });
-                            setMenuFor(null);
-                          }}
-                        >
-                          Rename
-                        </button>
-                        <button className="danger" onClick={() => removePage(item.id)}>
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            ))}
-          </nav>
-        )}
-        <button className="new-page" onClick={createPage}>
-          + New page
-        </button>
-      </aside>
+      <Sidebar
+        pages={pages}
+        activePageId={page ? page.id : null}
+        view={view}
+        openTodos={openCount}
+        user={user}
+        dark={dark}
+        onClose={() => setSidebarOpen(false)}
+        onOpenPage={(id) => {
+          openPage(id).catch(handleError);
+        }}
+        onNewPage={() => {
+          newPage();
+        }}
+        onRenamePage={(id, title) => {
+          renamePage(id, title);
+        }}
+        onDeletePage={(id) => {
+          deletePage(id);
+        }}
+        onReorder={(ids) => {
+          commitPageOrder(ids);
+        }}
+        onView={(next) => {
+          setView(next);
+          setSidebarOpen(false);
+        }}
+        onToggleDark={() => setDark((value) => !value)}
+        onLogout={logout}
+        onOpenBlock={(pageId, blockId) => {
+          openPage(pageId)
+            .then(() => {
+              if (blockId) setFocusBlock(blockId);
+            })
+            .catch(handleError);
+        }}
+      />
 
       <main className="main">
         <header className="topbar">
           <button className="icon-btn burger" aria-label="Open sidebar" onClick={() => setSidebarOpen(true)}>
             ☰
           </button>
-          <span className="save-state">
-            {saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : 'Saved'}
+          <span className={`save-state ${saveState}`}>
+            {saveState === 'saving' ? 'Saving...' : saveState === 'error' ? 'Not saved' : 'Saved'}
           </span>
-          <a className="topbar-link" href="/original">
-            Original API
-          </a>
         </header>
 
         {error && (
           <div className="error" role="alert">
-            {error}
+            <span>{error}</span>
             <button className="icon-btn" onClick={() => setError('')} aria-label="Dismiss">
               ×
             </button>
           </div>
         )}
 
-        {view === 'todos' ? (
-          <section className="todos">
-            <h1>All to-dos</h1>
-            <p className="muted">
-              {todos ? `${todos.counts.open} open of ${todos.counts.total} across ${pages.length} pages` : 'Loading'}
-            </p>
-            {grouped.map(([pageId, group]) => (
-              <div key={pageId} className="todo-group">
-                <button className="todo-group-title" onClick={() => openPage(pageId)}>
-                  {group.title}
-                </button>
-                {group.rows.map((row) => (
-                  <label key={row.blockId} className={`todo-row ${row.checked ? 'done' : ''}`}>
-                    <input type="checkbox" checked={row.checked} onChange={() => toggleTodoFromList(row)} />
-                    <span>{row.text || 'Untitled to-do'}</span>
-                  </label>
-                ))}
-              </div>
-            ))}
-            {todos && todos.todos.length === 0 && <p className="empty">No to-dos yet. Add one on any page.</p>}
-          </section>
-        ) : page ? (
+        {view === 'todos' && todos && (
+          <TodosView
+            todos={todos.todos}
+            counts={todos.counts}
+            onToggle={(row) => {
+              toggleRow(row);
+            }}
+            onOpen={(row) => {
+              openTask(row).catch(handleError);
+            }}
+            onFocus={(row) => startTimer(row.blockId, row.text, row.pageId)}
+          />
+        )}
+
+        {view === 'calendar' && todos && (
+          <CalendarView
+            todos={todos.todos}
+            onToggle={(row) => {
+              toggleRow(row);
+            }}
+            onOpen={(row) => {
+              openTask(row).catch(handleError);
+            }}
+          />
+        )}
+
+        {view === 'page' && page && (
           <section className="page">
             <input
               className="page-title"
@@ -414,140 +492,71 @@ export default function App() {
               onChange={(event) => onTitle(event.target.value)}
               aria-label="Page title"
             />
-            <div className="blocks">
-              {page.blocks.map((block, index) => (
+            <p className="page-meta">
+              {page.blocks.filter((block) => block.type === 'to_do').length} tasks,{' '}
+              {page.blocks.filter((block) => block.type === 'to_do' && block.checked).length} done
+            </p>
+            <div className="blocks" data-drag-scope={`blocks-${page.id}`}>
+              {list.map((block, index) => (
                 <BlockRow
                   key={block.id}
                   block={block}
-                  onText={(text) => onBlockText(block, text)}
-                  onToggle={(checked) => toggleTodo(block, checked)}
-                  onEnter={() =>
-                    addBlock(
-                      block.type === 'bulleted_list_item' || block.type === 'to_do' ? block.type : 'paragraph',
-                      block.id
-                    )
-                  }
-                  onEmptyBackspace={() => removeBlock(block, page.blocks[index - 1])}
-                  onMove={(direction) => move(block, direction)}
+                  dragging={blockSortable.draggingId === block.id}
+                  dragHandlers={{ onPointerDown: blockSortable.onPointerDown(block.id) }}
+                  onPatch={(patch) => patchBlock(block, patch)}
+                  onEnter={() => {
+                    addBlock(block.type === 'to_do' || block.type === 'bulleted_list_item' ? block.type : 'paragraph', block.id);
+                  }}
+                  onEmptyBackspace={() => {
+                    removeBlock(block, list[index - 1]);
+                  }}
+                  onDelete={() => {
+                    removeBlock(block, list[index - 1]);
+                  }}
+                  onMove={(direction) => {
+                    moveBlock(block, direction);
+                  }}
                   canMoveUp={index > 0}
-                  canMoveDown={index < page.blocks.length - 1}
-                  onDelete={() => removeBlock(block, page.blocks[index - 1])}
+                  canMoveDown={index < list.length - 1}
+                  onFocusTask={() => startTimer(block.id, block.text, page.id)}
                 />
               ))}
             </div>
+            {page.blocks.length === 0 && (
+              <p className="empty-state-small">This page is empty. Add a block below and start writing.</p>
+            )}
             <div className="insert-row">
               {INSERT_TYPES.map((type) => (
                 <button key={type} className="insert-btn" onClick={() => addBlock(type)}>
-                  + {TYPE_LABEL[type]}
+                  + {INSERT_LABEL[type]}
                 </button>
               ))}
             </div>
           </section>
-        ) : (
+        )}
+
+        {view === 'page' && !page && (
           <section className="empty-state">
             <h1>No page open</h1>
             <p>Create a page to start writing.</p>
-            <button className="new-page" onClick={createPage}>
+            <button className="new-page" onClick={newPage}>
               + New page
             </button>
           </section>
         )}
       </main>
+
+      {timer && (
+        <TimerBar
+          timer={timer}
+          onToggle={() => setTimer({ ...timer, running: !timer.running })}
+          onReset={() => setTimer({ ...timer, remaining: timer.total, running: false })}
+          onExtend={() => setTimer({ ...timer, total: timer.total + 300, remaining: 300, running: true })}
+          onClose={() => setTimer(null)}
+        />
+      )}
+
       {sidebarOpen && <div className="scrim" onClick={() => setSidebarOpen(false)} />}
     </div>
   );
-}
-
-type BlockRowProps = {
-  block: Block;
-  onText: (text: string) => void;
-  onToggle: (checked: boolean) => void;
-  onEnter: () => void;
-  onEmptyBackspace: () => void;
-  onMove: (direction: 'up' | 'down') => void;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  onDelete: () => void;
-};
-
-function BlockRow(props: BlockRowProps) {
-  const { block } = props;
-  const isHeading = block.type === 'heading1' || block.type === 'heading2';
-  const shared = {
-    value: block.text,
-    placeholder: isHeading ? 'Heading' : block.type === 'to_do' ? 'To-do' : 'Write something',
-    onChange: (event: { target: { value: string } }) => props.onText(event.target.value),
-    onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
-      if (event.key === 'Enter' && !event.shiftKey && !isHeading) {
-        event.preventDefault();
-        props.onEnter();
-      }
-      if (event.key === 'Backspace' && !block.text) {
-        event.preventDefault();
-        props.onEmptyBackspace();
-      }
-    },
-  };
-
-  return (
-    <div className={`block block-${block.type}`} data-block-row={block.id}>
-      <div className="block-grip">
-        <button
-          className="icon-btn tiny"
-          aria-label="Move up"
-          disabled={!props.canMoveUp}
-          onClick={() => props.onMove('up')}
-        >
-          ↑
-        </button>
-        <button
-          className="icon-btn tiny"
-          aria-label="Move down"
-          disabled={!props.canMoveDown}
-          onClick={() => props.onMove('down')}
-        >
-          ↓
-        </button>
-        <button className="icon-btn tiny" aria-label="Delete block" onClick={props.onDelete}>
-          ×
-        </button>
-      </div>
-      {block.type === 'to_do' && (
-        <input
-          type="checkbox"
-          className="todo-check"
-          checked={block.checked}
-          onChange={(event) => props.onToggle(event.target.checked)}
-          aria-label={`Done: ${block.text || 'to-do'}`}
-        />
-      )}
-      {block.type === 'bulleted_list_item' && <span className="bullet">•</span>}
-      {isHeading ? (
-        <input
-          className={`block-input ${block.type}`}
-          data-block-id={block.id}
-          {...shared}
-          aria-label={TYPE_LABEL[block.type]}
-        />
-      ) : (
-        <AutoTextarea
-          className={`block-input ${block.type} ${block.checked ? 'done' : ''}`}
-          data-block-id={block.id}
-          {...shared}
-          aria-label={TYPE_LABEL[block.type]}
-        />
-      )}
-    </div>
-  );
-}
-
-function AutoTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement> & { value: string }) {
-  const ref = useRef<HTMLTextAreaElement | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [props.value]);
-  return <textarea ref={ref} rows={1} {...props} />;
 }

@@ -8,7 +8,7 @@ describe('Task page', () => {
   });
 
   it('should show the empty state before any task exists', async () => {
-    const response = await request(app).get('/').expect(200);
+    const response = await request(app).get('/task-list').expect(200);
     expect(response.text).toContain('Nothing here yet');
   });
 
@@ -18,9 +18,9 @@ describe('Task page', () => {
       .type('form')
       .send({ title: 'Water the plants', priority: 'high' })
       .expect(302)
-      .expect('Location', '/');
+      .expect('Location', '/task-list');
 
-    const response = await request(app).get('/').expect(200);
+    const response = await request(app).get('/task-list').expect(200);
     expect(response.text).toContain('Water the plants');
     expect(response.text).toContain('High priority');
     expect(response.text).toContain('1 task');
@@ -32,9 +32,9 @@ describe('Task page', () => {
       .type('form')
       .send({ title: '   ' })
       .expect(302)
-      .expect('Location', '/?error=title');
+      .expect('Location', '/task-list?error=title');
 
-    const response = await request(app).get('/?error=title').expect(200);
+    const response = await request(app).get('/task-list?error=title').expect(200);
     expect(response.text).toContain('A task needs a title.');
   });
 
@@ -54,14 +54,14 @@ describe('Task page', () => {
     await request(app).post(`/ui/tasks/${task.id}/delete`).expect(302);
     expect(taskService.findById(task.id)).toBeNull();
 
-    const response = await request(app).get('/').expect(200);
+    const response = await request(app).get('/task-list').expect(200);
     expect(response.text).toContain('Nothing here yet');
   });
 
   it('should escape a title that contains markup', async () => {
     taskService.create({ title: '<script>alert(1)</script>', priority: 'low' });
 
-    const response = await request(app).get('/').expect(200);
+    const response = await request(app).get('/task-list').expect(200);
     expect(response.text).not.toContain('<script>alert(1)</script>');
     expect(response.text).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });

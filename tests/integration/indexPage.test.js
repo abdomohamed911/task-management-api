@@ -2,14 +2,19 @@ const request = require('supertest');
 const app = require('../../src/app');
 
 describe('Index page', () => {
-  it('should serve an HTML page at /', async () => {
-    const response = await request(app).get('/').expect(200);
+  it('sends the bare root to the workspace', async () => {
+    const response = await request(app).get('/').expect(302);
+    expect(response.headers.location).toBe('/app/');
+  });
+
+  it('serves the task list page at /task-list', async () => {
+    const response = await request(app).get('/task-list').expect(200);
     expect(response.headers['content-type']).toMatch(/text\/html/);
     expect(response.text).toContain('Task Management API');
   });
 
   it('should list every endpoint', async () => {
-    const response = await request(app).get('/').expect(200);
+    const response = await request(app).get('/task-list').expect(200);
     const paths = [
       '/health',
       '/api/v1/tasks',

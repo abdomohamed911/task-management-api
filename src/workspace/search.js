@@ -63,10 +63,10 @@ function length(counts) {
   return Object.keys(counts).reduce((total, term) => total + counts[term], 0);
 }
 
-function liveCorpus(rules) {
+function liveCorpus(userId, rules) {
   const blocks = [];
   const titles = [];
-  for (const page of store.load().pages) {
+  for (const page of store.workspace(userId).pages) {
     const titleCounts = countTerms(page.title, rules);
     titles.push({ id: page.id, tf: titleCounts, len: length(titleCounts) });
     for (const block of page.blocks) {
@@ -91,7 +91,7 @@ function snippet(text, terms) {
   return `${start > 0 ? '...' : ''}${clean.slice(start, start + SNIPPET)}${start + SNIPPET < clean.length ? '...' : ''}`;
 }
 
-function search(query, { limit = 12 } = {}) {
+function search(userId, query, { limit = 12 } = {}) {
   const started = Date.now();
   const index = loadIndex();
   const rules = index ? index.tokenizer : { stopwords: [], minLength: 2 };
@@ -108,7 +108,7 @@ function search(query, { limit = 12 } = {}) {
     return result;
   }
 
-  const corpus = liveCorpus(rules);
+  const corpus = liveCorpus(userId, rules);
   const docs = corpus.titles.concat(corpus.blocks);
   const liveDf = {};
   for (const doc of docs) {
@@ -133,7 +133,7 @@ function search(query, { limit = 12 } = {}) {
     return total;
   };
 
-  const pageById = new Map(store.load().pages.map((page) => [page.id, page]));
+  const pageById = new Map(store.workspace(userId).pages.map((page) => [page.id, page]));
 
   result.pages = corpus.titles
     .map((doc) => ({ doc, value: score(doc) }))
@@ -164,6 +164,8 @@ function search(query, { limit = 12 } = {}) {
         pageTitle: page ? page.title : '',
         type: block ? block.type : 'paragraph',
         checked: block ? block.checked : false,
+        priority: block ? block.priority : 'medium',
+        dueDate: block ? block.dueDate : '',
         text: block ? block.text : '',
         snippet: snippet(block ? block.text : '', terms),
         score: Number(value.toFixed(3)),

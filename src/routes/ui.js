@@ -12,18 +12,18 @@ router.post('/tasks', (req, res) => {
   const priority = PRIORITIES.includes(req.body.priority) ? req.body.priority : 'medium';
 
   if (!title) {
-    res.redirect('/?error=title');
+    res.redirect('/task-list?error=title');
     return;
   }
 
   try {
     taskService.create({ title, priority });
   } catch (error) {
-    res.redirect('/?error=title');
+    res.redirect('/task-list?error=title');
     return;
   }
 
-  res.redirect('/');
+  res.redirect('/task-list');
 });
 
 router.post('/tasks/:id/toggle', (req, res) => {
@@ -33,12 +33,12 @@ router.post('/tasks/:id/toggle', (req, res) => {
       status: task.status === 'completed' ? 'pending' : 'completed'
     });
   }
-  res.redirect('/');
+  res.redirect('/task-list');
 });
 
 router.post('/tasks/:id/delete', (req, res) => {
   taskService.remove(req.params.id);
-  res.redirect('/');
+  res.redirect('/task-list');
 });
 
 module.exports = router;

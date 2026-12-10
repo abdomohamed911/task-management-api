@@ -9,6 +9,7 @@ const { renderApiIndex } = require('./views/apiIndex');
 const { renderOriginalIndex } = require('./views/originalIndex');
 const uiRoutes = require('./routes/ui');
 const workspaceRoutes = require('./routes/workspace');
+const { router: authRoutes } = require('./routes/auth');
 const taskService = require('./services/taskService');
 const originalApp = require('../original/src/app');
 
@@ -59,8 +60,14 @@ if (process.env.NODE_ENV !== 'test') {
   });
 }
 
-// Index page: a working task list plus the endpoint list
+// The bare root is what a link in a profile points at, so it opens the
+// workspace. The task API keeps its own page at /task-list.
 app.get('/', (req, res) => {
+  res.redirect('/app/');
+});
+
+// The task API page: a working task list plus the endpoint list
+app.get('/task-list', (req, res) => {
   const { tasks } = taskService.findAll({}, { page: 1, limit: 50, sort: 'createdAt' });
   res.type('html').send(renderApiIndex({ tasks, error: req.query.error }));
 });
@@ -79,6 +86,7 @@ app.use(
     message: { error: 'Too many requests, please try again later.' },
   })
 );
+app.use('/api/auth', authRoutes);
 app.use('/api/workspace', workspaceRoutes);
 app.use('/app', express.static(path.join(__dirname, '..', 'web', 'dist'), { index: 'index.html' }));
 

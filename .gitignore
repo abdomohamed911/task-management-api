@@ -27,6 +27,10 @@ npm-debug.log*
 
 # workspace runtime state (rebuilt from data/workspace.json)
 data/workspace.state.json
+data/store.json
+
+# generated session signing key, never committed
+data/auth.secret
 
 # The workspace bundle is committed so the free deploy needs no build step
 !web/dist/

@@ -24,6 +24,32 @@ def block_id(title, index):
     return str(uuid.uuid5(NAMESPACE, "block:" + title + ":" + str(index)))
 
 
+PRIORITIES = ("low", "medium", "high")
+
+
+def split_markers(text):
+    """Pull a trailing {{high due:+2 uni,exam}} marker off a line.
+
+    The marker carries the priority, a due date relative to today and any tags,
+    which keeps the seed readable while still describing a real task.
+    """
+    priority, due_in, tags = "medium", 0, []
+    if text.endswith("}}") and "{{" in text:
+        body, _, marker = text.rpartition("{{")
+        text = body.strip()
+        for token in marker[:-2].split():
+            if token in PRIORITIES:
+                priority = token
+            elif token.startswith("due:"):
+                try:
+                    due_in = int(token[4:])
+                except ValueError:
+                    due_in = 0
+            elif token:
+                tags.extend(part for part in token.split(",") if part)
+    return text, priority, due_in, tags
+
+
 def parse(text):
     pages = []
     for line in text.splitlines():
@@ -47,7 +73,10 @@ def parse(text):
             block_type, body = "to_do", line[4:]
         elif line.startswith("[x] ") or line.startswith("[X] "):
             block_type, body, checked = "to_do", line[4:], True
-        pages[-1]["blocks"].append({"type": block_type, "text": body.strip(), "checked": checked})
+        text, priority, due_in, tags = split_markers(body.strip())
+        pages[-1]["blocks"].append(
+            {"type": block_type, "text": text, "checked": checked, "priority": priority, "dueIn": due_in, "tags": tags}
+        )
     return pages
 
 
@@ -59,7 +88,15 @@ def main():
         page["createdAt"] = stamp
         page["updatedAt"] = stamp
         page["blocks"] = [
-            {"id": block_id(page["title"], index), "type": block["type"], "text": block["text"], "checked": block["checked"]}
+            {
+                "id": block_id(page["title"], index),
+                "type": block["type"],
+                "text": block["text"],
+                "checked": block["checked"],
+                "priority": block.get("priority", "medium"),
+                "dueIn": block.get("dueIn", 0),
+                "tags": block.get("tags", []),
+            }
             for index, block in enumerate(page["blocks"])
         ]
     OUT.parent.mkdir(parents=True, exist_ok=True)
