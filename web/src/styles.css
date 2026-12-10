@@ -65,6 +65,8 @@ input, textarea { font: inherit; color: inherit; }
   padding: 2px 2px 2px 4px;
   position: relative;
 }
+.nav-row.static { padding: 6px 8px; }
+.nav-row.static .nav-title { text-align: left; }
 .nav-row:hover { background: var(--hover); }
 .nav-row.active { background: #e8e7e2; }
 .nav-main { display: flex; align-items: center; gap: 8px; flex: 1; padding: 5px 4px; text-align: left; min-width: 0; }
