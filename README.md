@@ -4,7 +4,7 @@
 
 A production-grade REST API for managing tasks with filtering, pagination, statistics, and comprehensive testing. Built with Node.js and Express following clean MVC architecture.
 
-**Live:** https://task-management-api-yc0p.onrender.com/ -- open it for a page that lists every endpoint, with the read-only ones clickable. The free instance sleeps when idle, so the first request can take up to a minute.
+**Live:** https://task-management-api-yc0p.onrender.com/ -- open it for a working task list (add a task, tick it off, delete it) with the endpoint list underneath. The free instance sleeps when idle, so the first request can take up to a minute.
 
 ## Overview
 

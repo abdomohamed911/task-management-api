@@ -5,6 +5,8 @@ const rateLimit = require('express-rate-limit');
 const routes = require('./routes');
 const { errorHandler } = require('./middleware/errorHandler');
 const { renderApiIndex } = require('./views/apiIndex');
+const uiRoutes = require('./routes/ui');
+const taskService = require('./services/taskService');
 
 const app = express();
 
@@ -50,10 +52,14 @@ if (process.env.NODE_ENV !== 'test') {
   });
 }
 
-// Index page: what this API offers, with clickable read-only endpoints
+// Index page: a working task list plus the endpoint list
 app.get('/', (req, res) => {
-  res.type('html').send(renderApiIndex());
+  const { tasks } = taskService.findAll({}, { page: 1, limit: 50, sort: 'createdAt' });
+  res.type('html').send(renderApiIndex({ tasks, error: req.query.error }));
 });
+
+// Form actions used by the page above
+app.use('/ui', uiRoutes);
 
 // Routes
 app.use('/api/v1', routes);
