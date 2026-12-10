@@ -73,7 +73,7 @@ task-management-api/
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/` | HTML page listing every endpoint below |
+| GET | `/` | Working task list (add, tick off, delete) with the endpoint list below |
 
 ### Health
 
