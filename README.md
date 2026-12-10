@@ -4,9 +4,11 @@
 
 A production-grade REST API for managing tasks with filtering, pagination, statistics, and comprehensive testing. Built with Node.js and Express following clean MVC architecture.
 
+**Live:** https://task-management-api-yc0p.onrender.com/ -- open it for a page that lists every endpoint, with the read-only ones clickable. The free instance sleeps when idle, so the first request can take up to a minute.
+
 ## Overview
 
-This API provides a complete backend for task management with CRUD operations, status tracking, priority levels, and real-time statistics. Every endpoint follows RESTful conventions, returns consistent JSON responses, and is covered by 41 unit and integration tests. The architecture separates concerns across controllers, services, models, middleware, and routes for maintainability and testability.
+This API provides a complete backend for task management with CRUD operations, status tracking, priority levels, and real-time statistics. Every endpoint follows RESTful conventions, returns consistent JSON responses, and is covered by 44 unit and integration tests. The architecture separates concerns across controllers, services, models, middleware, and routes for maintainability and testability.
 
 ## Features
 
@@ -18,7 +20,7 @@ This API provides a complete backend for task management with CRUD operations, s
 - **Task Statistics** -- Aggregated statistics by status and priority via `/api/v1/tasks/statistics`
 - **Structured Error Handling** -- Centralized error middleware with status-code-mapped error types
 - **Security** -- Helmet security headers, CORS configuration, and rate limiting (100 req/15min)
-- **Automated Testing** -- 41 tests across unit and integration suites with coverage reporting
+- **Automated Testing** -- 44 tests across unit and integration suites with coverage reporting
 - **Docker Support** -- Multi-stage Dockerfile for production deployment
 
 ## Tech Stack
@@ -66,6 +68,12 @@ task-management-api/
 6. Errors are caught by the centralized error handler and returned as structured JSON
 
 ## API Endpoints
+
+### Index
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | HTML page listing every endpoint below |
 
 ### Health
 

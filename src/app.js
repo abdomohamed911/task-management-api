@@ -4,7 +4,6 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const routes = require('./routes');
 const { errorHandler } = require('./middleware/errorHandler');
-const taskService = require('./services/taskService');
 const { renderApiIndex } = require('./views/apiIndex');
 
 const app = express();
@@ -62,12 +61,6 @@ app.use('/api/v1', routes);
 // Health check
 app.get('/health', (req, res) => {
   res.json({ ok: true, timestamp: new Date().toISOString() });
-});
-
-// Task statistics endpoint
-app.get('/api/v1/tasks/statistics', (req, res) => {
-  const stats = taskService.getStatistics();
-  res.json({ data: stats });
 });
 
 // 404 handler

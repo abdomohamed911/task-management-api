@@ -98,8 +98,17 @@ async function deleteTask(req, res, next) {
   }
 }
 
+async function getStatistics(req, res, next) {
+  try {
+    res.json({ success: true, data: taskService.getStatistics() });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   getAllTasks,
+  getStatistics,
   getTaskById,
   createTask,
   updateTask,

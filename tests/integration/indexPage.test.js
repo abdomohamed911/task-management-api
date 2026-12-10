@@ -20,3 +20,13 @@ describe('Index page', () => {
     ['POST', 'PUT', 'DELETE'].forEach((method) => expect(response.text).toContain(method));
   });
 });
+
+describe('GET /api/v1/tasks/statistics', () => {
+  it('should return counts instead of treating statistics as a task id', async () => {
+    const response = await request(app).get('/api/v1/tasks/statistics').expect(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data.total).toBeGreaterThanOrEqual(0);
+    expect(response.body.data.byStatus).toBeDefined();
+    expect(response.body.data.byPriority).toBeDefined();
+  });
+});
