@@ -5,6 +5,7 @@ const rateLimit = require('express-rate-limit');
 const routes = require('./routes');
 const { errorHandler } = require('./middleware/errorHandler');
 const taskService = require('./services/taskService');
+const { renderApiIndex } = require('./views/apiIndex');
 
 const app = express();
 
@@ -49,6 +50,11 @@ if (process.env.NODE_ENV !== 'test') {
     next();
   });
 }
+
+// Index page: what this API offers, with clickable read-only endpoints
+app.get('/', (req, res) => {
+  res.type('html').send(renderApiIndex());
+});
 
 // Routes
 app.use('/api/v1', routes);
