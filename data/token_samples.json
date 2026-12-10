@@ -1,0 +1,47 @@
+[
+  {
+    "text": "Water the plants before the standup",
+    "tokens": [
+      "water",
+      "plant",
+      "standup"
+    ]
+  },
+  {
+    "text": "The retriever keeps the stronger of the two scores",
+    "tokens": [
+      "retriever",
+      "keep",
+      "stronger",
+      "two",
+      "score"
+    ]
+  },
+  {
+    "text": "Ship the workspace, then read the notes",
+    "tokens": [
+      "ship",
+      "workspace",
+      "read",
+      "note"
+    ]
+  },
+  {
+    "text": "No blocks, no pages, nothing to index",
+    "tokens": [
+      "block",
+      "page",
+      "nothing",
+      "index"
+    ]
+  },
+  {
+    "text": "Pagination and validation are covered by tests",
+    "tokens": [
+      "pagination",
+      "validation",
+      "covered",
+      "test"
+    ]
+  }
+]

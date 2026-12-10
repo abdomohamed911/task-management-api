@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -5,8 +6,11 @@ const rateLimit = require('express-rate-limit');
 const routes = require('./routes');
 const { errorHandler } = require('./middleware/errorHandler');
 const { renderApiIndex } = require('./views/apiIndex');
+const { renderOriginalIndex } = require('./views/originalIndex');
 const uiRoutes = require('./routes/ui');
+const workspaceRoutes = require('./routes/workspace');
 const taskService = require('./services/taskService');
+const originalApp = require('../original/src/app');
 
 const app = express();
 
@@ -34,7 +38,10 @@ const apiLimiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' },
 });
 
-app.use(apiLimiter);
+// The task API keeps its rate limit. The workspace writes on every edit, so it
+// gets its own, wider budget instead of sharing this one.
+app.use('/api/v1', apiLimiter);
+app.use('/ui', apiLimiter);
 
 // Middleware
 app.use(express.json());
@@ -60,6 +67,26 @@ app.get('/', (req, res) => {
 
 // Form actions used by the page above
 app.use('/ui', uiRoutes);
+
+// The Notion style workspace: a JSON API and the React bundle that uses it
+app.use(
+  '/api/workspace',
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 2000,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests, please try again later.' },
+  })
+);
+app.use('/api/workspace', workspaceRoutes);
+app.use('/app', express.static(path.join(__dirname, '..', 'web', 'dist'), { index: 'index.html' }));
+
+// Your original code, running from original/src/app.js untouched
+app.get('/original', (req, res) => {
+  res.type('html').send(renderOriginalIndex());
+});
+app.use('/original', originalApp);
 
 // Routes
 app.use('/api/v1', routes);

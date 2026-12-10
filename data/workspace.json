@@ -1,0 +1,256 @@
+{
+  "pages": [
+    {
+      "title": "Getting started",
+      "icon": "📘",
+      "blocks": [
+        {
+          "id": "ca7b8560-1d31-5418-afd8-d8c1c9a3aca9",
+          "type": "heading1",
+          "text": "A workspace, not a mockup",
+          "checked": false
+        },
+        {
+          "id": "eee3db1d-c390-57cf-8d63-c61878c25876",
+          "type": "paragraph",
+          "text": "This page, and the pages in the sidebar, are stored by the API in this repo. Create a page, rename it, delete it, and the change is saved as you type.",
+          "checked": false
+        },
+        {
+          "id": "e1d27dfd-a701-5059-842d-cbf295318cb9",
+          "type": "heading2",
+          "text": "How to use it",
+          "checked": false
+        },
+        {
+          "id": "85c6ac34-5aab-5986-92d5-4d9c34c44c1f",
+          "type": "bulleted_list_item",
+          "text": "Pick a page in the sidebar, or press New page to start one.",
+          "checked": false
+        },
+        {
+          "id": "45c43568-960d-5ba4-9537-c25258c446c5",
+          "type": "bulleted_list_item",
+          "text": "Press Enter at the end of a line to add another block below it.",
+          "checked": false
+        },
+        {
+          "id": "68c1c23d-cd6e-53c1-8fbc-d8512727b56e",
+          "type": "bulleted_list_item",
+          "text": "Use the block buttons to turn a line into a heading, a bullet or a to-do.",
+          "checked": false
+        },
+        {
+          "id": "6f8ae49b-bcc5-5d1d-a0e3-6429a6dc60ec",
+          "type": "bulleted_list_item",
+          "text": "Press the arrows on a block to move it up or down.",
+          "checked": false
+        },
+        {
+          "id": "5315fa93-edbc-5ba0-9edd-094fd3cf360c",
+          "type": "bulleted_list_item",
+          "text": "The checkbox on a to-do is the same item you see in All to-dos.",
+          "checked": false
+        },
+        {
+          "id": "f77e237d-593f-5caf-97fa-5fa1b15e8a88",
+          "type": "to_do",
+          "text": "Create a page of your own",
+          "checked": false
+        },
+        {
+          "id": "3ca306f6-4d98-52f4-93cb-ef84014505bb",
+          "type": "to_do",
+          "text": "Add a to-do and tick it off",
+          "checked": false
+        },
+        {
+          "id": "97a1328e-2bfb-5f87-b5e9-ac0bec7dc3d9",
+          "type": "to_do",
+          "text": "Open the workspace for the first time",
+          "checked": true
+        },
+        {
+          "id": "381094d9-1d40-501e-baec-1f161a4dddc6",
+          "type": "heading2",
+          "text": "Where the old task API lives",
+          "checked": false
+        },
+        {
+          "id": "52308691-3b82-59ec-909b-307c984038e5",
+          "type": "paragraph",
+          "text": "The REST API this project started with is still here. The page at /original shows the original code running from the files you committed, and /api/v1/tasks answers with the newer task API.",
+          "checked": false
+        }
+      ],
+      "id": "19079f24-c084-5c62-97bc-4f1f5a3d6cfc",
+      "createdAt": "2026-12-10T20:00:00.000Z",
+      "updatedAt": "2026-12-10T20:00:00.000Z"
+    },
+    {
+      "title": "Sprint 12",
+      "icon": "🚀",
+      "blocks": [
+        {
+          "id": "9b9a60ea-5ede-59fe-805b-d7fd846f6a0f",
+          "type": "heading2",
+          "text": "What this sprint is for",
+          "checked": false
+        },
+        {
+          "id": "701b0ba8-d9de-5a7f-bcde-7171165fee63",
+          "type": "paragraph",
+          "text": "Making the workspace usable on a phone, and keeping the task API that already worked untouched.",
+          "checked": false
+        },
+        {
+          "id": "c70d72d1-70ef-5950-9c33-43afc770b35b",
+          "type": "heading2",
+          "text": "In progress",
+          "checked": false
+        },
+        {
+          "id": "26a3762a-d893-53ad-835a-e8ec00844d18",
+          "type": "to_do",
+          "text": "Drag free reordering on a phone, without a mouse",
+          "checked": false
+        },
+        {
+          "id": "713766d4-998f-5b66-87ea-8e50fd7e92b8",
+          "type": "to_do",
+          "text": "Empty state for a page with no blocks yet",
+          "checked": false
+        },
+        {
+          "id": "fa277176-b93f-59fa-a96f-6705777c814a",
+          "type": "to_do",
+          "text": "Sidebar that folds away on a narrow screen",
+          "checked": true
+        },
+        {
+          "id": "c404eff3-9df0-5991-a287-5035aac46043",
+          "type": "heading2",
+          "text": "Notes",
+          "checked": false
+        },
+        {
+          "id": "2f9fa6f7-ec81-5bb6-a787-948010e1ce6c",
+          "type": "paragraph",
+          "text": "The search box in the sidebar ranks blocks with BM25 weights built from this content, so a word that appears everywhere counts for less than one that appears once.",
+          "checked": false
+        },
+        {
+          "id": "feabc092-2361-5568-930b-7b04997fe583",
+          "type": "bulleted_list_item",
+          "text": "A block keeps its own id, so a search result can jump straight to it.",
+          "checked": false
+        },
+        {
+          "id": "c6527011-8d15-593c-a77e-4fb143d652ef",
+          "type": "bulleted_list_item",
+          "text": "Deleting a page deletes its blocks with it.",
+          "checked": false
+        }
+      ],
+      "id": "ecac9bea-22ac-5813-879b-aba402873285",
+      "createdAt": "2026-12-10T20:00:00.000Z",
+      "updatedAt": "2026-12-10T20:00:00.000Z"
+    },
+    {
+      "title": "Reading list",
+      "icon": "📚",
+      "blocks": [
+        {
+          "id": "4fb1122e-928f-55b0-adcd-cf0534244f01",
+          "type": "heading1",
+          "text": "Things worth reading",
+          "checked": false
+        },
+        {
+          "id": "ec8f14a5-50b9-5661-bbd7-8da9965f323c",
+          "type": "bulleted_list_item",
+          "text": "Designing Data-Intensive Applications, for the storage chapters.",
+          "checked": false
+        },
+        {
+          "id": "b88b589a-ad0f-53e4-965e-eb7a379f74f7",
+          "type": "bulleted_list_item",
+          "text": "The Express 4 routing guide, for mounting a router at a path.",
+          "checked": false
+        },
+        {
+          "id": "1620bd0e-bec0-5cc7-bc2a-5d51106edb07",
+          "type": "bulleted_list_item",
+          "text": "The BM25 section of any information retrieval course, for why the weights look the way they do.",
+          "checked": false
+        },
+        {
+          "id": "fe0c14d5-598d-54ae-8f1c-ff98fd7d5dc8",
+          "type": "heading2",
+          "text": "Open question",
+          "checked": false
+        },
+        {
+          "id": "09eb0b21-0b48-5b09-b20d-7614e6916c65",
+          "type": "paragraph",
+          "text": "When a workspace has hundreds of pages, the sidebar needs a filter that ranks by recency before it ranks by name. Not solved here.",
+          "checked": false
+        }
+      ],
+      "id": "fcd968b7-53e3-5b09-97d3-d8e05fcdd7b2",
+      "createdAt": "2026-12-10T20:00:00.000Z",
+      "updatedAt": "2026-12-10T20:00:00.000Z"
+    },
+    {
+      "title": "Interview prep",
+      "icon": "🎯",
+      "blocks": [
+        {
+          "id": "0e17ad65-ad48-5541-a851-c4d651f4c6b5",
+          "type": "heading2",
+          "text": "Questions I want to answer without notes",
+          "checked": false
+        },
+        {
+          "id": "6b7fd6b7-00f8-51ef-8aab-19f6ec806ecc",
+          "type": "to_do",
+          "text": "Why a page and its blocks are separate records",
+          "checked": false
+        },
+        {
+          "id": "729d6bba-3d4d-547b-aeae-fd77b47fb815",
+          "type": "to_do",
+          "text": "What happens to a block when its page is deleted",
+          "checked": false
+        },
+        {
+          "id": "34a5e2ed-9abd-5e88-aff1-ae6508d9cded",
+          "type": "to_do",
+          "text": "How the search index is rebuilt after an edit",
+          "checked": false
+        },
+        {
+          "id": "c8a43b4c-0e7c-5857-9c40-1ffd53144be9",
+          "type": "to_do",
+          "text": "Why the original API is mounted at /original instead of copied",
+          "checked": false
+        },
+        {
+          "id": "5137d6ff-1342-5c80-a4be-54d4ba219a40",
+          "type": "heading2",
+          "text": "The answer to the last one",
+          "checked": false
+        },
+        {
+          "id": "8227b3f3-3a9b-5df2-a371-dbee24171891",
+          "type": "paragraph",
+          "text": "Because a copy can drift. The files in original/ are the files you committed, and the project mounts that copy so it keeps answering from the code you wrote.",
+          "checked": false
+        }
+      ],
+      "id": "3fc52e30-3eb5-5c58-9d00-e5ddaa6462bd",
+      "createdAt": "2026-12-10T20:00:00.000Z",
+      "updatedAt": "2026-12-10T20:00:00.000Z"
+    }
+  ]
+}

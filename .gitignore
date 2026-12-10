@@ -23,4 +23,15 @@ Thumbs.db
 npm-debug.log*
 
 # Build
-dist/
+/dist/
+
+# workspace runtime state (rebuilt from data/workspace.json)
+data/workspace.state.json
+
+# The workspace bundle is committed so the free deploy needs no build step
+!web/dist/
+!web/dist/**
+
+# Python bytecode
+__pycache__/
+*.pyc
